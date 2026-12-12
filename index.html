@@ -120,11 +120,19 @@ h2{font-size:18px;margin:0 0 6px}
 .tools select{flex:1 1 160px;width:auto}
 .tools button{flex:0 0 auto}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.ph{position:relative;background:var(--card);border:2px solid var(--line);border-radius:10px;overflow:hidden;padding:0;min-height:0;text-align:start;font-weight:400}
+.ph{position:relative;display:block;width:100%;background:var(--card);border:2px solid var(--line);border-radius:10px;overflow:hidden;padding:0;min-height:0;text-align:start;font-weight:400}
 .ph img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
 .ph span{display:block;font-size:13px;padding:4px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ph[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .ph[aria-pressed=true]::after{content:"✓";position:absolute;top:6px;right:6px;background:var(--acc);color:#1b1500;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:900}
+.phw{position:relative}
+.zm{position:absolute;left:6px;top:6px;min-height:36px;padding:0 10px;font-size:13px;background:#000a;color:#fff;border:0}
+#vw{position:fixed;inset:0;background:#000;z-index:24;display:flex;flex-direction:column;color:#fff}
+#vw .vwb{flex:1;overflow:auto;touch-action:pan-x pan-y pinch-zoom}
+#vw img{display:block;max-width:none}
+#vw .vwt{display:flex;gap:8px;align-items:center;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;font-size:13px;background:#0b0f0d}
+#vw .vwt span{flex:1;color:#cfe3d6}
+#vw button{background:#24302a;color:#fff;border-color:#33443a}
 .empty{padding:40px 16px;text-align:center;color:var(--mut)}
 </style>
 <section id="v-album" class="hide">
@@ -241,6 +249,10 @@ h2{font-size:18px;margin:0 0 6px}
   </div>
 </div>
 <div id="dlg" class="hide"><div><p id="dlg-t"></p><div class="row"><button id="dlg-no">キャンセル</button><button id="dlg-ok" class="pri" style="background:var(--danger);border-color:var(--danger);color:#fff">削除</button></div></div></div>
+<div id="vw" class="hide">
+  <div class="vwt"><span id="vw-info"></span><button id="vw-fit">全体</button><button id="vw-1">原寸</button><button id="vw-close">閉じる</button></div>
+  <div class="vwb"><img id="vw-img" alt="保存した写真"></div>
+</div>
 <div id="toast" class="hide" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -388,6 +400,16 @@ function fixLay(L,W,H){L.bs=Math.max(0.15,Math.min(maxBs(W,H),L.bs));const hN=L.
 const setLay=(W,H,L)=>LS.set('lay'+lkey(W,H),L);
 
 /* ---------- 合成して保存（共通） ---------- */
+/* 大きく縮めるときに線がギザギザにならないよう、半分ずつ段階的に縮める */
+function drawScaled(ctx,src,W,H,ow,oh){
+  let cur=src,cw=W,ch=H;
+  while(cw/2>=ow&&ch/2>=oh){
+    const t=document.createElement('canvas');t.width=Math.round(cw/2);t.height=Math.round(ch/2);
+    const x=t.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(cur,0,0,t.width,t.height);
+    cur=t;cw=t.width;ch=t.height;
+  }
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(cur,0,0,ow,oh);
+}
 function outSize(W,H){
   const L=+C.size;
   if(!L||Math.max(W,H)<=L)return[W,H];
@@ -397,13 +419,13 @@ async function savePhoto(srcEl,W,H,L){
   if(B.mame)await mameLoad(B.mame).p;
   const[ow,oh]=outSize(W,H);
   const c=document.createElement('canvas');c.width=ow;c.height=oh;
-  const ctx=c.getContext('2d');ctx.drawImage(srcEl,0,0,ow,oh);
+  const ctx=c.getContext('2d');drawScaled(ctx,srcEl,W,H,ow,oh);
   if(useBoard)drawBoard(ctx,L.nx*ow,L.ny*oh,L.bs*ow,B,style);
   const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',+C.q));
-  const t=document.createElement('canvas');t.width=320;t.height=Math.round(oh*320/ow);
-  t.getContext('2d').drawImage(c,0,0,t.width,t.height);
+  const t=document.createElement('canvas');t.width=640;t.height=Math.round(oh*640/ow);
+  drawScaled(t.getContext('2d'),c,ow,oh,t.width,t.height);
   const all=await allPhotos();
-  const p={id:Date.now()+'-'+Math.random().toString(36).slice(2,6),created:Date.now(),board:{...B},blob,thumb:t.toDataURL('image/jpeg',0.7),w:ow,h:oh,noBoard:!useBoard};
+  const p={id:Date.now()+'-'+Math.random().toString(36).slice(2,6),created:Date.now(),board:{...B},blob,thumb:t.toDataURL('image/jpeg',0.85),w:ow,h:oh,noBoard:!useBoard};
   p.seq=daySeq(all,p.board.date);
   p.name=fileName(p);
   await putPhoto(p);
@@ -455,7 +477,9 @@ function layoutLive(){
   geo={dw,dh,W,H};lay=getLay(W,H);
   const sl=$('#lv-scale');sl.max=maxBs(W,H).toFixed(2);sl.value=lay.bs;
   const[ow,oh]=outSize(W,H);
-  $('#lv-res').textContent='カメラ '+W+'×'+H+' → 保存 '+ow+'×'+oh+(+C.size&&Math.max(W,H)<+C.size?'（カメラの上限）':'');
+  const low=+C.size&&Math.max(W,H)<+C.size;
+  $('#lv-res').textContent='カメラ '+W+'×'+H+' → 保存 '+ow+'×'+oh+(low?'（このカメラの上限。高画質は「スマホ標準のカメラ」で）':'');
+  $('#lv-res').style.color=low?'#f2b705':'';
   drawLive();
 }
 function drawLive(){
@@ -640,17 +664,28 @@ async function renderAlbum(){
   f.innerHTML='<option value="">すべての工種（'+photos.length+'枚）</option>'+ks.map(k=>'<option value="'+esc(k)+'">'+esc(k)+'（'+photos.filter(p=>(p.board.kousyu||'（未入力）')===k).length+'）</option>').join('');
   if(ks.includes(fv))f.value=fv;
   const list=view();
-  $('#gal').innerHTML=list.length?list.map(p=>'<button class="ph" data-id="'+esc(p.id)+'" aria-pressed="'+sel.has(p.id)+'"><img alt="" src="'+p.thumb+'"><span>'+esc((p.board.sokuten||'')+' '+(p.board.syubetsu||''))+'</span><span class="note">'+esc(p.name)+'</span></button>').join(''):'<div class="empty">まだ写真がありません。「撮影」タブから撮影してください。</div>';
+  $('#gal').innerHTML=list.length?list.map(p=>'<div class="phw"><button class="ph" data-id="'+esc(p.id)+'" aria-pressed="'+sel.has(p.id)+'"><img alt="" src="'+p.thumb+'"><span>'+esc((p.board.sokuten||'')+' '+(p.board.syubetsu||''))+'</span><span class="note">'+esc(p.name)+'</span></button><button class="zm" data-z="'+esc(p.id)+'">拡大</button></div>').join(''):'<div class="empty">まだ写真がありません。「撮影」タブから撮影してください。</div>';
   updBtns();
 }
 const view=()=>{const v=$('#flt').value,q=$('#q').value.trim().toLowerCase().normalize('NFKC');
   return photos.filter(p=>(!v||(p.board.kousyu||'（未入力）')===v)&&(!q||[p.name,p.board.kousyu,p.board.syubetsu,p.board.sokuten,p.board.biko,p.board.kouji].join(' ').toLowerCase().normalize('NFKC').includes(q)))};
 function updBtns(){const n=sel.size;$('#dl-sel').textContent=n?'保存（'+n+'）':'保存';$('#zip-sel').textContent=n?'ZIPで保存（'+n+'）':'ZIPで保存';['#dl-sel','#zip-sel','#del-sel'].forEach(s=>$(s).disabled=!n)}
-$('#gal').onclick=e=>{const b=e.target.closest('.ph');if(!b)return;const id=b.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);b.setAttribute('aria-pressed',sel.has(id));updBtns()};
+$('#gal').onclick=e=>{const z=e.target.closest('.zm');if(z){openView(z.dataset.z);return}const b=e.target.closest('.ph');if(!b)return;const id=b.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);b.setAttribute('aria-pressed',sel.has(id));updBtns()};
 $('#flt').onchange=()=>{sel.clear();renderAlbum()};
 $('#q').oninput=()=>renderAlbum();
 $('#sel-all').onclick=()=>{const v=view();if(v.every(p=>sel.has(p.id)))sel.clear();else v.forEach(p=>sel.add(p.id));renderAlbum()};
 const chosen=()=>photos.filter(p=>sel.has(p.id));
+/* 保存した写真を原寸で確認（一覧の小さい画像ではなく、実際に保存されたファイルそのもの） */
+let vwUrl=null;
+function openView(id){
+  const p=photos.find(x=>x.id===id);if(!p)return;
+  if(vwUrl)URL.revokeObjectURL(vwUrl);vwUrl=URL.createObjectURL(p.blob);
+  const im=$('#vw-img');im.onload=()=>{$('#vw-info').textContent=p.name+'　'+im.naturalWidth+'×'+im.naturalHeight+'・'+Math.round(p.blob.size/1024)+'KB';fit(true)};
+  im.src=vwUrl;$('#vw').classList.remove('hide');
+}
+function fit(on){const im=$('#vw-img');im.style.width=on?'100%':im.naturalWidth/devicePixelRatio+'px'}
+$('#vw-fit').onclick=()=>fit(true);$('#vw-1').onclick=()=>fit(false);
+$('#vw-close').onclick=()=>{$('#vw').classList.add('hide');$('#vw-img').removeAttribute('src');if(vwUrl){URL.revokeObjectURL(vwUrl);vwUrl=null}};
 $('#dl-sel').onclick=async()=>{const c=chosen();if(c.length>5){toast('6枚以上はZIPでの保存がおすすめです')}for(const p of c){if(!(await exportOne(p)))break}};
 $('#zip-sel').onclick=async()=>{
   if(!window.JSZip){toast('ZIP機能を読み込めませんでした');return}
