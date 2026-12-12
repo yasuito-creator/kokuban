@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>工事写真 黒板アプリ</title>
-<meta name="claude:search" content="工事現場の写真に電子小黒板を合成して撮影・保存するアプリ。工事名・工種・測点・撮影日などを黒板に入力し、保存した写真は日付と工種コードで始まる検索しやすいファイル名になる。写真の一部をトリミングした豆図（略図）も黒板に載せられる。スマホで撮った写真に黒板を重ねて保存する。写真は端末内に保存し、一覧から工種で絞り込んでまとめてZIPで書き出せる。緑の黒板と黄色のアクセントの、現場向けの見やすい画面。">
+<meta name="claude:search" content="工事現場の写真に電子小黒板を合成して撮影・保存するアプリ。工事名・工種・測点・撮影日などを黒板に入力し、カメラ画面に黒板を表示したまま位置と大きさを決めて撮影できる。保存した写真は日付と工種コードで始まる検索しやすいファイル名になる。写真の一部をトリミングした豆図（略図）も黒板に載せられる。スマホで撮った写真に黒板を重ねて保存する。写真は端末内に保存し、一覧から工種で絞り込んでまとめてZIPで書き出せる。緑の黒板と黄色のアクセントの、現場向けの見やすい画面。">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#1f5a3a">
@@ -59,6 +59,8 @@ textarea{min-height:64px;resize:vertical}
 .big{width:100%;min-height:64px;font-size:20px;margin-top:12px}
 h2{font-size:18px;margin:0 0 6px}
 .note{font-size:13px;color:var(--mut)}
+.szr>button{flex:0 0 56px;font-size:22px}.szr input{text-align:center;font-size:20px;font-weight:700}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chips button{flex:1 1 auto;min-height:40px;padding:0 10px}.chips button[aria-pressed=true]{background:var(--board);color:#fff;border-color:var(--board)}
 .mlist{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .mlist button{width:64px;height:64px;padding:2px;background:#1f5a3a;display:grid;place-items:center}
 .mlist button[aria-pressed=true]{outline:3px solid var(--acc)}
@@ -102,8 +104,11 @@ h2{font-size:18px;margin:0 0 6px}
       <input id="cam" type="file" accept="image/*" capture="environment" class="hide">
       <input id="lib" type="file" accept="image/*" multiple class="hide">
       <button class="pri big" id="btn-cam">カメラで撮影</button>
-      <button class="big" id="btn-lib" style="min-height:52px;font-size:17px">撮影済みの写真に黒板を付ける</button>
-      <p class="note">撮影後、黒板の位置と大きさを調整してから保存します。測点の末尾が数字なら、保存のたびに自動で +1 できます（設定）。</p>
+      <div class="row" style="margin-top:8px">
+        <button id="btn-native">スマホ標準のカメラで撮る</button>
+        <button id="btn-lib">撮影済みの写真に黒板を付ける</button>
+      </div>
+      <p class="note">「カメラで撮影」では、画面に黒板を表示したまま撮影します。黒板は指でドラッグして移動、2本指でつまんで拡大・縮小できます。位置と大きさは縦向き・横向きそれぞれ記憶します。</p>
     </div>
   </div>
 </section>
@@ -142,18 +147,17 @@ h2{font-size:18px;margin:0 0 6px}
   <div class="grid">
     <div class="card">
       <h2>写真の設定</h2>
-      <label for="c-size">保存サイズ</label>
-      <select id="c-size">
-        <option value="1280">約100万画素（1280×960）</option>
-        <option value="1600" selected>約200万画素（1600×1200）</option>
-        <option value="2048">約300万画素（2048×1536）</option>
-        <option value="0">元のサイズ</option>
-      </select>
+      <label for="c-size">保存サイズ（長辺のピクセル数）</label>
+      <div class="row szr"><button id="sz-m" aria-label="64ピクセル小さく">−</button><input id="c-size" type="number" inputmode="numeric" min="640" max="4096" step="64" placeholder="元のサイズ"><button id="sz-p" aria-label="64ピクセル大きく">＋</button></div>
+      <div class="chips" id="sz-chips">
+        <button data-v="1600">1600</button><button data-v="1920">1920</button><button data-v="2048">2048</button><button data-v="2304">2304</button><button data-v="2560">2560</button><button data-v="0">元のサイズ</button>
+      </div>
+      <p class="note" id="sz-info"></p>
       <label for="c-q">画質</label>
       <select id="c-q"><option value="0.8">標準</option><option value="0.9" selected>高画質</option><option value="0.95">最高</option></select>
       <label class="chk"><input type="checkbox" id="c-inc" checked> 保存のたびに測点の末尾の数字を +1</label>
       <label class="chk"><input type="checkbox" id="c-auto"> 保存と同時に端末へ書き出す</label>
-      <p class="note">国交省の写真管理基準では有効画素数 100万〜300万画素程度が目安です。</p>
+      <p class="note">国交省の写真管理基準では有効画素数 100万〜300万画素程度が目安です（2048×1536 ≒ 315万画素）。カメラの解像度が設定より小さいときは、拡大せずカメラの解像度のまま保存します。</p>
     </div>
     <div class="card">
       <h2>保存容量</h2>
@@ -180,10 +184,38 @@ h2{font-size:18px;margin:0 0 6px}
 #ed input[type=range]{flex:1 1 100%;min-height:32px;padding:0;accent-color:var(--acc)}
 #ed button,#cr button{flex:1;background:#24302a;color:#fff;border-color:#33443a}
 #ed button.pri,#cr button.pri{background:var(--acc);color:#1b1500}
+#lv{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column;color:#fff}
+.lvtop{display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:#0b0f0d;font-size:13px}
+.lvtop span{flex:1;color:#cfe3d6}.lvtop button{background:#24302a;color:#fff;border-color:#33443a}
+.lvw{flex:1;position:relative;overflow:hidden;touch-action:none}
+#vid,#lvc,#flash{position:absolute}
+#flash{inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+.lvctl{padding:8px 16px calc(12px + env(safe-area-inset-bottom));background:#0b0f0d}
+.lvctl label{color:#cfe3d6;margin:0}
+.lvctl input{min-height:32px;padding:0;accent-color:var(--acc);background:none;border:0}
+.lvrow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-top:6px}
+#lv-shot{width:76px;height:76px;border-radius:50%;background:#fff;border:6px solid var(--acc);padding:0}
+#lv-shot:disabled{opacity:.5}
+#lv-last{width:56px;height:56px;padding:0;overflow:hidden;background:#24302a;border-color:#33443a;justify-self:start}
+#lv-last img{width:100%;height:100%;object-fit:cover;display:block}
+#lv-pos{justify-self:end;background:#24302a;color:#fff;border-color:#33443a}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14201a;color:#fff;padding:10px 16px;border-radius:10px;z-index:30;font-size:15px;max-width:90vw}
 #dlg{position:fixed;inset:0;background:#0008;z-index:25;display:grid;place-items:center;padding:16px}
 #dlg>div{background:var(--card);border-radius:14px;padding:16px;max-width:360px;width:100%}
 </style>
+<div id="lv" class="hide">
+  <div class="lvtop"><span id="lv-res">カメラを起動中…</span><button id="lv-close">閉じる</button></div>
+  <div class="lvw" id="lvw"><video id="vid" playsinline muted autoplay></video><canvas id="lvc"></canvas><div id="flash"></div></div>
+  <div class="lvctl">
+    <label for="lv-scale">黒板の大きさ</label>
+    <input id="lv-scale" type="range" min="0.15" max="0.9" step="0.01">
+    <div class="lvrow">
+      <button id="lv-last" aria-label="写真一覧を開く"><img id="lv-thumb" alt=""></button>
+      <button id="lv-shot" aria-label="撮影"></button>
+      <button id="lv-pos" aria-label="黒板を隅へ移動">隅へ</button>
+    </div>
+  </div>
+</div>
 <div id="ed" class="hide">
   <div class="wrap"><canvas id="ecv"></canvas></div>
   <div class="ctl">
@@ -220,7 +252,7 @@ const DEF_MAP=Object.fromEntries(DEF_KOUSYU);
 let B=LS.get('board',{kouji:'○○道路改良工事',kousyu:'土工',syubetsu:'掘削',sokuten:'No.1',date:today(),biko:'',sekou:'○○建設株式会社'});
 if(B.date!==today()&&LS.get('lastday','')!==today()){B.date=today();LS.set('lastday',today())}
 let style=LS.get('style','green'), pos=LS.get('pos','bl');
-const C=LS.get('conf',{size:'1600',q:'0.9',inc:true,auto:false,kousyu:DEF_KOUSYU.map(a=>a.join(',')).join('\n')});
+const C=LS.get('conf',{size:'2048',q:'0.9',inc:true,auto:false,kousyu:DEF_KOUSYU.map(a=>a.join(',')).join('\n')});
 // 旧形式（工種名だけ）の設定にコードを補う
 C.kousyu=C.kousyu.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>l.includes(',')?l:l+','+(DEF_MAP[l]||'')).join('\n');
 
@@ -277,7 +309,7 @@ function drawBoard(ctx,x,y,w,b,st){
 const MC=new Map();
 function mameLoad(src){
   let e=MC.get(src);
-  if(!e){e={img:new Image(),tint:{}};e.p=new Promise(r=>{e.img.onload=r;e.img.onerror=r});e.p.then(()=>{drawPrev();if(img&&!$('#ed').classList.contains('hide'))drawEd()});e.img.src=src;MC.set(src,e)}
+  if(!e){e={img:new Image(),tint:{}};e.p=new Promise(r=>{e.img.onload=r;e.img.onerror=r});e.p.then(()=>{drawPrev();if(img&&!$('#ed').classList.contains('hide'))drawEd();if(stream)drawLive()});e.img.src=src;MC.set(src,e)}
   return e;
 }
 function mameReady(src,color){
@@ -326,9 +358,139 @@ const putPhoto=p=>tx('readwrite',s=>s.put(p));
 const allPhotos=()=>tx('readonly',s=>s.getAll());
 const delPhoto=id=>tx('readwrite',s=>s.delete(id));
 
-/* ---------- 撮影・合成 ---------- */
+/* ---------- 黒板の位置（縦向き P／横向き L で別々に記憶。写真の幅・高さに対する割合） ---------- */
+const lkey=(W,H)=>H>W?'P':'L';
+function maxBs(W,H){return Math.min(0.9,H/(W*RATIO)*0.96)}
+function getLay(W,H){
+  const k=lkey(W,H);let L=LS.get('lay'+k,null);
+  if(!L){const bs=Math.min(k==='P'?0.62:0.34,maxBs(W,H));L=cornerLay(W,H,bs)}
+  return fixLay(L,W,H);
+}
+function cornerLay(W,H,bs){const hN=bs*RATIO*W/H,m=0.02;return{bs,nx:pos[1]==='l'?m:1-bs-m,ny:pos[0]==='t'?m:1-hN-m}}
+function fixLay(L,W,H){L.bs=Math.max(0.15,Math.min(maxBs(W,H),L.bs));const hN=L.bs*RATIO*W/H;L.nx=Math.max(0,Math.min(1-L.bs,L.nx));L.ny=Math.max(0,Math.min(1-hN,L.ny));return L}
+const setLay=(W,H,L)=>LS.set('lay'+lkey(W,H),L);
+
+/* ---------- 合成して保存（共通） ---------- */
+function outSize(W,H){
+  const L=+C.size;
+  if(!L||Math.max(W,H)<=L)return[W,H];
+  const r=L/Math.max(W,H);return[Math.round(W*r),Math.round(H*r)];
+}
+async function savePhoto(srcEl,W,H,L){
+  if(B.mame)await mameLoad(B.mame).p;
+  const[ow,oh]=outSize(W,H);
+  const c=document.createElement('canvas');c.width=ow;c.height=oh;
+  const ctx=c.getContext('2d');ctx.drawImage(srcEl,0,0,ow,oh);
+  drawBoard(ctx,L.nx*ow,L.ny*oh,L.bs*ow,B,style);
+  const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',+C.q));
+  const t=document.createElement('canvas');t.width=320;t.height=Math.round(oh*320/ow);
+  t.getContext('2d').drawImage(c,0,0,t.width,t.height);
+  const all=await allPhotos();
+  const p={id:Date.now()+'-'+Math.random().toString(36).slice(2,6),created:Date.now(),board:{...B},blob,thumb:t.toDataURL('image/jpeg',0.7),w:ow,h:oh};
+  p.seq=daySeq(all,p.board.date);
+  p.name=fileName(p);
+  await putPhoto(p);
+  toast('保存しました：'+p.name+'（'+ow+'×'+oh+'）');
+  if(C.auto)await exportOne(p);
+  if(C.inc)incSokuten();
+  refreshCount();
+  return p;
+}
+
+/* ---------- アプリ内カメラ（黒板を表示したまま撮影） ---------- */
+let stream=null,liveFail=false,lay=null;
+const vid=$('#vid'),lvc=$('#lvc');
+const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+$('#btn-cam').onclick=()=>{
+  if(inFrame||liveFail||!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){
+    if(inFrame&&!liveFail)toast('この画面ではアプリ内カメラが使えないため、スマホ標準のカメラで撮影します');
+    $('#cam').click();return;
+  }
+  openLive();
+};
+$('#btn-native').onclick=()=>$('#cam').click();
+async function startStream(){
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:4096},height:{ideal:3072},aspectRatio:{ideal:4/3}}});
+  vid.srcObject=stream;await vid.play().catch(()=>{});
+}
+function stopStream(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}vid.srcObject=null}
+async function openLive(){
+  $('#lv').classList.remove('hide');$('#lv-res').textContent='カメラを起動中…';
+  try{await startStream()}catch(e){
+    stopStream();$('#lv').classList.add('hide');liveFail=true;
+    toast('カメラを起動できませんでした。もう一度「カメラで撮影」を押すと、スマホ標準のカメラで撮影します');return;
+  }
+  layoutLive();
+}
+function closeLive(){stopStream();$('#lv').classList.add('hide')}
+$('#lv-close').onclick=closeLive;
+$('#lv-last').onclick=()=>{closeLive();show('album')};
+document.addEventListener('visibilitychange',()=>{
+  if($('#lv').classList.contains('hide'))return;
+  if(document.hidden)stopStream();else startStream().then(layoutLive).catch(closeLive);
+});
+let geo={dw:0,dh:0};
+function layoutLive(){
+  const W=vid.videoWidth,H=vid.videoHeight;if(!W||!H)return;
+  const box=$('#lvw').getBoundingClientRect(),s=Math.min(box.width/W,box.height/H),dw=W*s,dh=H*s,l=(box.width-dw)/2,t=(box.height-dh)/2;
+  for(const el of [vid,lvc,$('#flash')])Object.assign(el.style,{left:l+'px',top:t+'px',width:dw+'px',height:dh+'px'});
+  lvc.width=Math.round(dw*devicePixelRatio);lvc.height=Math.round(dh*devicePixelRatio);
+  geo={dw,dh,W,H};lay=getLay(W,H);
+  const sl=$('#lv-scale');sl.max=maxBs(W,H).toFixed(2);sl.value=lay.bs;
+  const[ow,oh]=outSize(W,H);
+  $('#lv-res').textContent='カメラ '+W+'×'+H+' → 保存 '+ow+'×'+oh+(+C.size&&Math.max(W,H)<+C.size?'（カメラの上限）':'');
+  drawLive();
+}
+function drawLive(){
+  const x=lvc.getContext('2d');x.clearRect(0,0,lvc.width,lvc.height);
+  if(lay)drawBoard(x,lay.nx*lvc.width,lay.ny*lvc.height,lay.bs*lvc.width,B,style);
+}
+vid.addEventListener('resize',layoutLive);vid.addEventListener('loadedmetadata',layoutLive);
+addEventListener('resize',()=>{if(!$('#lv').classList.contains('hide'))layoutLive()});
+$('#lv-scale').oninput=e=>{
+  const{W,H}=geo,cx=lay.nx+lay.bs/2,cy=lay.ny+lay.bs*RATIO*W/H/2;
+  lay.bs=+e.target.value;lay.nx=cx-lay.bs/2;lay.ny=cy-lay.bs*RATIO*W/H/2;
+  fixLay(lay,W,H);setLay(W,H,lay);drawLive();
+};
+$('#lv-pos').onclick=()=>{
+  const{W,H}=geo,hN=lay.bs*RATIO*W/H;
+  const cs=[[0.02,1-hN-0.02],[1-lay.bs-0.02,1-hN-0.02],[1-lay.bs-0.02,0.02],[0.02,0.02]];
+  let i=cs.findIndex(c=>Math.abs(c[0]-lay.nx)<0.03&&Math.abs(c[1]-lay.ny)<0.03);
+  [lay.nx,lay.ny]=cs[(i+1)%4];fixLay(lay,W,H);setLay(W,H,lay);drawLive();
+};
+{ // ドラッグで移動・2本指で拡大縮小
+  const pts=new Map();let st=null;
+  const rel=e=>{const r=lvc.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
+  const begin=()=>{const a=[...pts.values()];st={lay:{...lay},a};};
+  lvc.addEventListener('pointerdown',e=>{if(!lay)return;lvc.setPointerCapture(e.pointerId);pts.set(e.pointerId,rel(e));begin()});
+  lvc.addEventListener('pointermove',e=>{
+    if(!pts.has(e.pointerId)||!st)return;pts.set(e.pointerId,rel(e));
+    const a=[...pts.values()],{W,H}=geo;
+    if(a.length===1&&st.a.length===1){lay.nx=st.lay.nx+a[0][0]-st.a[0][0];lay.ny=st.lay.ny+a[0][1]-st.a[0][1]}
+    else if(a.length>=2&&st.a.length>=2){
+      const d=(p,q)=>Math.hypot((p[0]-q[0])*W,(p[1]-q[1])*H),k=d(a[0],a[1])/Math.max(1,d(st.a[0],st.a[1]));
+      lay.bs=st.lay.bs*k;const cx=st.lay.nx+st.lay.bs/2,cy=st.lay.ny+st.lay.bs*RATIO*W/H/2;
+      lay.nx=cx-lay.bs/2;lay.ny=cy-lay.bs*RATIO*W/H/2;
+    }
+    fixLay(lay,W,H);$('#lv-scale').value=lay.bs;drawLive();
+  });
+  const up=e=>{pts.delete(e.pointerId);if(pts.size)begin();else{st=null;if(lay)setLay(geo.W,geo.H,lay)}};
+  lvc.addEventListener('pointerup',up);lvc.addEventListener('pointercancel',up);
+}
+$('#lv-shot').onclick=async()=>{
+  const W=vid.videoWidth,H=vid.videoHeight;if(!W||!lay)return;
+  const btn=$('#lv-shot');btn.disabled=true;
+  const f=$('#flash');f.style.transition='none';f.style.opacity=.8;requestAnimationFrame(()=>{f.style.transition='';f.style.opacity=0});
+  try{
+    const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(vid,0,0,W,H);
+    const p=await savePhoto(c,W,H,{...lay});
+    $('#lv-thumb').src=p.thumb;drawLive();
+  }catch(e){toast('保存に失敗しました（容量不足の可能性）')}
+  btn.disabled=false;
+};
+
+/* ---------- 撮影済みの写真・スマホ標準カメラ → 確認画面 ---------- */
 let queue=[],img=null,bx=0,by=0,bs=0.34,cur=null;
-$('#btn-cam').onclick=()=>$('#cam').click();
 $('#btn-lib').onclick=()=>$('#lib').click();
 $('#cam').onchange=e=>{queue=[...e.target.files];e.target.value='';next()};
 $('#lib').onchange=e=>{queue=[...e.target.files];e.target.value='';next()};
@@ -337,19 +499,13 @@ async function next(){
   if(!queue.length){$('#ed').classList.add('hide');img=null;return}
   cur=queue.shift();
   try{img=await loadImg(cur)}catch(e){toast('写真を読み込めませんでした');return next()}
-  bs=+LS.get('scale',0.34);$('#e-scale').value=bs;
-  placeDefault();$('#ed').classList.remove('hide');drawEd();
+  const W=img.naturalWidth,H=img.naturalHeight,L=getLay(W,H);
+  bs=L.bs;bx=L.nx*W;by=L.ny*H;
+  const sl=$('#e-scale');sl.max=maxBs(W,H).toFixed(2);sl.value=bs;
+  $('#ed').classList.remove('hide');drawEd();
   $('#e-save').textContent=queue.length?'保存して次へ（残り'+queue.length+'）':'黒板付きで保存';
 }
-function placeDefault(){
-  const W=img.naturalWidth,H=img.naturalHeight,w=W*bs,h=w*RATIO,m=W*0.02;
-  bx=pos[1]==='l'?m:W-w-m; by=pos[0]==='t'?m:H-h-m;
-}
-function outSize(){
-  const W=img.naturalWidth,H=img.naturalHeight,L=+C.size;
-  if(!L||Math.max(W,H)<=L)return[W,H];
-  const r=L/Math.max(W,H);return[Math.round(W*r),Math.round(H*r)];
-}
+const edLay=()=>({nx:bx/img.naturalWidth,ny:by/img.naturalHeight,bs});
 function drawEd(){
   const c=$('#ecv'),W=img.naturalWidth,H=img.naturalHeight;
   const vw=Math.min(1400,innerWidth*devicePixelRatio),r=Math.min(1,vw/W);
@@ -358,10 +514,10 @@ function drawEd(){
   drawBoard(ctx,bx*r,by*r,W*bs*r,B,style);
 }
 $('#e-scale').oninput=e=>{
-  const W=img.naturalWidth,H=img.naturalHeight,ow=W*bs;bs=+e.target.value;LS.set('scale',bs);
+  const W=img.naturalWidth,H=img.naturalHeight,ow=W*bs;bs=+e.target.value;
   const w=W*bs,h=w*RATIO;
   if(bx+ow/2>W/2)bx=bx+ow-w; if(by+ow*RATIO/2>H/2)by=by+ow*RATIO-h;
-  clamp();drawEd();
+  clamp();drawEd();setLay(W,H,edLay());
 };
 function clamp(){const W=img.naturalWidth,H=img.naturalHeight,w=W*bs,h=w*RATIO;bx=Math.max(0,Math.min(W-w,bx));by=Math.max(0,Math.min(H-h,by))}
 {
@@ -369,30 +525,13 @@ function clamp(){const W=img.naturalWidth,H=img.naturalHeight,w=W*bs,h=w*RATIO;b
   const pt=e=>{const r=c.getBoundingClientRect(),k=img.naturalWidth/r.width;return[(e.clientX-r.left)*k,(e.clientY-r.top)*k]};
   c.addEventListener('pointerdown',e=>{if(!img)return;const[x,y]=pt(e);drag=[x-bx,y-by];c.setPointerCapture(e.pointerId)});
   c.addEventListener('pointermove',e=>{if(!drag)return;const[x,y]=pt(e);bx=x-drag[0];by=y-drag[1];clamp();drawEd()});
-  c.addEventListener('pointerup',()=>drag=null);c.addEventListener('pointercancel',()=>drag=null);
+  const up=()=>{if(drag&&img)setLay(img.naturalWidth,img.naturalHeight,edLay());drag=null};
+  c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
 }
 $('#e-cancel').onclick=()=>{queue=[];next()};
 $('#e-save').onclick=async()=>{
   const btn=$('#e-save');btn.disabled=true;
-  try{
-    if(B.mame)await mameLoad(B.mame).p;
-    const[ow,oh]=outSize(),r=ow/img.naturalWidth;
-    const c=document.createElement('canvas');c.width=ow;c.height=oh;
-    const ctx=c.getContext('2d');ctx.drawImage(img,0,0,ow,oh);
-    drawBoard(ctx,bx*r,by*r,img.naturalWidth*bs*r,B,style);
-    const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',+C.q));
-    const t=document.createElement('canvas'),tr=320/ow;t.width=320;t.height=Math.round(oh*tr);
-    t.getContext('2d').drawImage(c,0,0,t.width,t.height);
-    const all=await allPhotos();
-    const p={id:Date.now()+'-'+Math.random().toString(36).slice(2,6),created:Date.now(),board:{...B},blob,thumb:t.toDataURL('image/jpeg',0.7)};
-    p.seq=daySeq(all,p.board.date);
-    p.name=fileName(p);
-    await putPhoto(p);
-    toast('保存しました：'+p.name);
-    if(C.auto)await exportOne(p);
-    if(C.inc)incSokuten();
-    refreshCount();
-  }catch(e){toast('保存に失敗しました（容量不足の可能性）')}
+  try{await savePhoto(img,img.naturalWidth,img.naturalHeight,edLay())}catch(e){toast('保存に失敗しました（容量不足の可能性）')}
   btn.disabled=false;next();
 };
 function incSokuten(){
@@ -510,9 +649,18 @@ $('#dlg-no').onclick=()=>$('#dlg').classList.add('hide');
 $('#dlg-ok').onclick=async()=>{for(const id of sel)await delPhoto(id);sel.clear();$('#dlg').classList.add('hide');toast('削除しました');renderAlbum()};
 
 /* ---------- 設定 ---------- */
-$('#c-size').value=C.size;$('#c-q').value=C.q;$('#c-inc').checked=C.inc;$('#c-auto').checked=C.auto;$('#c-kousyu').value=C.kousyu;
-const saveC=()=>{C.size=$('#c-size').value;C.q=$('#c-q').value;C.inc=$('#c-inc').checked;C.auto=$('#c-auto').checked;C.kousyu=$('#c-kousyu').value;LS.set('conf',C);fillLists()};
+$('#c-size').value=+C.size||'';$('#c-q').value=C.q;$('#c-inc').checked=C.inc;$('#c-auto').checked=C.auto;$('#c-kousyu').value=C.kousyu;
+const saveC=()=>{C.size=String(Math.max(0,Math.min(4096,Math.round(+$('#c-size').value||0))));if(+C.size&&+C.size<640)C.size='640';$('#c-size').value=+C.size||'';szInfo();C.q=$('#c-q').value;C.inc=$('#c-inc').checked;C.auto=$('#c-auto').checked;C.kousyu=$('#c-kousyu').value;LS.set('conf',C);fillLists()};
 ['#c-size','#c-q','#c-inc','#c-auto','#c-kousyu'].forEach(s=>$(s).addEventListener('change',saveC));
+function szInfo(){
+  const L=+C.size;
+  $$('#sz-chips button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===L));
+  $('#sz-info').textContent=L?'横長(4:3)なら '+L+'×'+Math.round(L*0.75)+'、縦長なら '+Math.round(L*0.75)+'×'+L+'（約'+Math.round(L*L*0.75/1e4)+'万画素）':'カメラの最大サイズのまま保存します（ファイルが大きくなります）';
+}
+$('#sz-chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#c-size').value=+b.dataset.v||'';saveC()};
+$('#sz-m').onclick=()=>{$('#c-size').value=Math.max(640,(+$('#c-size').value||2048)-64);saveC()};
+$('#sz-p').onclick=()=>{$('#c-size').value=Math.min(4096,(+$('#c-size').value||2048)+64);saveC()};
+szInfo();
 async function quota(){
   try{
     if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();
